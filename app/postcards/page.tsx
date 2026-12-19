@@ -1,0 +1,15 @@
+"use client";
+import { useState } from "react";
+import { AppShell } from "@/components/app-shell";
+import { Mail, Send, Plus, Stamp } from "lucide-react";
+const cards = [
+ {to:"Sarah",from:"Alex",message:"Wish you were here. This place reminded me of our long conversations and all the places still waiting for us.",image:"https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=900&q=85",date:"Today"},
+ {to:"James",from:"Alex",message:"A little note to say that the ordinary days are the ones I want to remember most.",image:"https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=900&q=85",date:"Last week"}
+];
+export default function PostcardsPage() {
+ const [message,setMessage]=useState(""); const [recipient,setRecipient]=useState(""); const [sent,setSent]=useState(false);
+ return <AppShell><div className="topbar"><div><div className="eyebrow">A note that travels</div><h1 className="page-title">Postcards</h1><p className="subhead">Send a little piece of a moment to someone who matters.</p></div><span className="pill"><Mail size={12}/> Thoughtful, not social</span></div>
+  <div className="two-col"><section><div className="section-head" style={{marginTop:0}}><h2 className="section-title">Received & sent</h2></div><div style={{display:"grid",gap:18}}>{cards.map((c,i)=><article className="postcard" key={i}><div className="postcard-image" style={{backgroundImage:`url("${c.image}")`}}/><div className="postcard-content"><span className="postcard-stamp">LIFEMAP<br/>POST</span><div className="eyebrow">{c.date} · From {c.from}</div><h3 className="serif" style={{fontSize:23,margin:"10px 0"}}>Dear {c.to},</h3><p className="subhead" style={{color:"#5f6057"}}>{c.message}</p><div style={{borderTop:"1px solid var(--line)",paddingTop:12,marginTop:15,fontSize:10,color:"var(--muted)"}}>A memory shared with care.</div></div></article>)}</div></section>
+   <aside className="panel"><div className="eyebrow">Create a postcard</div><h2 className="section-title" style={{margin:"8px 0 18px"}}>Send a small hello.</h2>{sent?<div className="pill">Postcard drafted locally — connect backend to deliver.</div>:<><div className="form-field"><label className="form-label">To</label><input className="input" placeholder="Recipient's name or email" value={recipient} onChange={e=>setRecipient(e.target.value)}/></div><div className="form-field"><label className="form-label">Your message</label><textarea className="textarea" placeholder="Write something worth keeping..." value={message} onChange={e=>setMessage(e.target.value)}/></div><div className="form-field"><label className="form-label">Postcard style</label><select className="select"><option>Quiet moments</option><option>Travel notes</option><option>Family keepsake</option></select></div><button className="button" style={{width:"100%"}} onClick={()=>setSent(true)} disabled={!recipient.trim()||!message.trim()}><Send size={14}/> Save postcard draft</button></>}<p className="subhead" style={{marginTop:13}}>Postcards are personal correspondence, not a public feed.</p></aside>
+  </div></AppShell>;
+}
