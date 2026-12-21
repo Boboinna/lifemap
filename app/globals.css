@@ -1,14 +1,12 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
-/* Tailwind without Preflight, so the demo's own stylesheet is untouched. App pages get a scoped reset (.lm) below. */
+/* Tailwind without Preflight, so the landing/demo stylesheet (lifemap.css) is untouched. App pages get a scoped reset (.lm) below. */
 
 :root {
+  color-scheme: light;
   --board: #c9b08a; --paper: #fbf7ee; --ink: #2a2622; --soft: #6b6258;
   --card: #fffdf8; --sea: #a9c4c0; --land: #e6d8b8;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --board: #4a3d2e; --paper: #2b2620; --ink: #f1e9da; --soft: #b9ac98; --card: #332d25; --sea: #2f4745; --land: #5a4c38; }
 }
 
 @theme inline {
@@ -27,7 +25,7 @@
 @layer base {
   body {
     margin: 0; color: var(--ink); background-color: var(--board);
-    background-image: radial-gradient(rgba(0, 0, 0, 0.07) 1px, transparent 1px); background-size: 6px 6px;
+    background-image: radial-gradient(rgba(0, 0, 0, 0.035) 0.8px, transparent 0.8px); background-size: 8px 8px;
     font: 16px/1.6 "DM Sans", sans-serif;
   }
   .lm, .lm *, .lm ::before, .lm ::after { box-sizing: border-box; }

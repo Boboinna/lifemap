@@ -16,7 +16,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <Link href="/" className="mb-5 hidden items-center gap-2 font-display text-2xl md:flex"><Logo />LifeMap</Link>
         <nav aria-label="Main" className="flex w-full justify-around md:flex-col md:justify-start md:gap-1">
           {siteConfig.dashboardNav.map((n) => (
-            <Link key={n.href} href={n.href} className={cn("flex flex-col items-center rounded-[3px] px-1.5 py-1.5 text-[11px] md:flex-row md:gap-2.5 md:px-3 md:py-2.5 md:text-[15px]", active(n.href) ? "bg-ink text-paper" : "text-ink")}>
+            <Link key={n.href} href={n.href} className={cn("flex flex-col items-center rounded-lg px-1.5 py-1.5 text-[11px] md:flex-row md:gap-2.5 md:px-3 md:py-2.5 md:text-[15px]", active(n.href) ? "bg-ink text-paper" : "text-ink")}>
               <span>{n.icon}</span><span>{n.label}</span>
             </Link>
           ))}

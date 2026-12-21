@@ -1,144 +1,41 @@
 /* eslint-disable */
 // @ts-nocheck
-// LifeMap UI engine, ported from the approved LifeMap-final.html template.
-// Powers the /demo route only. The real app lives in app/ and components/ as placeholders.
-import { auth } from './auth';
+// Dashboard demo engine. Powers /demo only; the real app lives in app/ and components/.
 import { storage } from './storage';
+import { $, $$, esc, D, cols, LOGO, SAMPLES, scene, paint, PLACES, dt, demoMems, fmt, mkMap, FONTS, STAMPS, composer } from './shared';
 
-export function startLifeMap(initialPath: string, base = ''): () => void {
-const B = base;
-const lp = () => location.pathname.slice(B.length) || '/';
+const GUEST = 'guest';
 
-const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const NS='http://www.w3.org/2000/svg',D=864e5,cols=['#b3342b','#6b5a8c','#2f6b6a','#8a6d2f','#a35a7a'];
-function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
-/* logo + favicon */
-const LOGO="<svg width='34' height='34' viewBox='0 0 34 34' aria-hidden='true'><circle cx='13' cy='10' r='7.5' fill='#b3342b'/><circle cx='10.6' cy='7.6' r='2.2' fill='#ff9a8c'/><path d='M13 17.5v5' stroke='#2a2622' stroke-width='2' stroke-linecap='round'/><path d='M13 23C10 31 2 27 7 24S22 32 31 24' fill='none' stroke='#b3342b' stroke-width='2' stroke-dasharray='3 2.5' stroke-linecap='round'/></svg>";
+export function startDashboard(base: string): () => void {
+const B=base;
+// Older /demo/app/... links keep working.
+const lp=()=>location.pathname.slice(B.length).replace(/^\/app(?=\/|$)/,'').replace(/\/+$/,'');
+let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>e.style.display='none',2600)}
 $$('[data-logo]').forEach(e=>e.innerHTML=LOGO);
-
-/* Photo memories from Unsplash, with the original vector scenes retained as fallback art. */
-const PAL=[['#f7c978','#e8836b','#fff1c9','#2f5d6b','#7a3b3b'],['#b9d6ee','#6d8fc4','#fdfdfd','#3d5a80','#24344f'],['#d8e8b8','#8fb36f','#fff3c4','#4f7d4e','#2f5d3a']];
-const TY=[
- (a,b,c,d,e)=>`<circle cx='150' cy='132' r='44' fill='${c}'/><rect y='150' width='300' height='90' fill='${d}'/><path d='M60 165h180M90 185h120M110 205h80' stroke='${c}' stroke-width='4' opacity='.6'/>`,
- (a,b,c,d,e)=>`<path d='M0 200L80 90l50 70 45-55 125 110z' fill='${d}'/><path d='M0 215L60 150l60 55 70-60 110 70v25H0z' fill='${e}'/><path d='M80 90l-20 28 12-6 8 10 12-9zM175 105l-16 22 10-5 8 8z' fill='${c}'/>`,
- (a,b,c,d,e)=>`<circle cx='240' cy='52' r='24' fill='${c}'/><path d='M0 170C60 110 120 120 170 150S260 120 300 140V240H0z' fill='${d}'/><path d='M0 210C80 170 160 200 300 180V240H0z' fill='${e}'/><path d='M70 150l14-40 14 40zM100 160l12-34 12 34z' fill='${e}'/>`,
- (a,b,c,d,e)=>`<circle cx='60' cy='50' r='20' fill='${c}'/><rect y='172' width='300' height='68' fill='${d}'/>`+[20,62,108,148,192,234].map((x,i)=>{const y=[110,92,120,100,115,88][i];return `<rect x='${x}' y='${y}' width='${[40,44,38,42,40,46][i]}' height='${172-y}' fill='${[c,e,c,b,e,c][i]}'/><rect x='${x+10}' y='${y+10}' width='8' height='10' fill='${a}'/>`}).join(''),
- (a,b,c,d,e)=>`<circle cx='80' cy='70' r='30' fill='${c}'/><path d='M0 160C70 110 130 150 200 120S280 130 300 140V240H0z' fill='${d}'/><path d='M0 200C90 150 170 210 300 170V240H0z' fill='${e}'/>`,
- (a,b,c,d,e)=>`<circle cx='230' cy='60' r='26' fill='${c}'/><rect y='140' width='300' height='50' fill='${d}'/><path d='M0 185C80 170 200 200 300 180V240H0z' fill='${c}'/><path d='M80 205C85 150 90 120 100 90M100 90q-40-10-50 10M100 90q-30-25-60-10M100 90q30-25 60-10M100 90q40-10 50 10' stroke='${e}' stroke-width='6' fill='none' stroke-linecap='round'/>`,
- (a,b,c,d,e)=>`<rect width='300' height='240' fill='${e}' opacity='.6'/><g fill='${c}'><circle cx='40' cy='40' r='2'/><circle cx='90' cy='70' r='1.5'/><circle cx='140' cy='30' r='2'/><circle cx='180' cy='90' r='1.5'/><circle cx='260' cy='120' r='2'/></g><circle cx='220' cy='60' r='26' fill='${c}'/><path d='M0 180C70 130 150 170 300 140V240H0z' fill='${e}'/>`,
- (a,b,c,d,e)=>`<path d='M0 130L70 70l50 50 40-40 140 60v70H0z' fill='${e}'/><rect y='130' width='300' height='110' fill='${d}'/><path d='M120 190h50l-8 12h-34z' fill='${c}'/><path d='M145 190v-30l22 28z' fill='${b}'/>`,
- (a,b,c,d,e)=>`<circle cx='230' cy='50' r='22' fill='${c}'/><rect y='180' width='300' height='60' fill='${e}'/>`+[20,70,120,170,220,265].map((x,i)=>{const k=70+i%3*14;return `<path d='M${x} 190l18 ${-k} 18 ${k}z' fill='${i%2?d:e}'/>`}).join(''),
- (a,b,c,d,e)=>`<rect y='170' width='300' height='70' fill='${c}'/><rect x='100' y='120' width='90' height='60' fill='${e}'/><path d='M92 122l53-40 53 40z' fill='${d}'/><rect x='134' y='142' width='22' height='22' fill='#ffd27a'/><path d='M40 175l16-50 16 50zM240 175l16-50 16 50z' fill='${d}'/>`
-];
-const PHOTO_SCENES=[
- {url:'https://images.unsplash.com/photo-1529699074188-d1fb8244c4ca?auto=format&fit=crop&w=1200&q=82',alt:'A yellow tram travelling through Lisbon on a cobblestone street'},
- {url:'https://images.unsplash.com/photo-1585988675248-4c75ca55cd26?auto=format&fit=crop&w=1200&q=82',alt:'A lantern-lit Kyoto alley at night'},
- {url:'https://images.unsplash.com/photo-1515095834026-2284fea9b76f?auto=format&fit=crop&w=1200&q=82',alt:'A snow-covered cabin beside a mountain lake in Banff'},
- {url:'https://images.unsplash.com/photo-1741991109902-98bf764fb35d?auto=format&fit=crop&w=1200&q=82',alt:'The Nairobi skyline lit up at night'},
- {url:'https://images.unsplash.com/photo-1761839258568-fd466a93f68b?auto=format&fit=crop&w=1200&q=82',alt:'A family cooking together in a bright kitchen'},
- {url:'https://images.unsplash.com/photo-1588410670460-cdab54625253?auto=format&fit=crop&w=1200&q=82',alt:'A smiling baby in a natural-light portrait'},
- {url:'https://images.unsplash.com/photo-1758274532962-6a268e7cec40?auto=format&fit=crop&w=1200&q=82',alt:'Friends enjoying a picnic together in a park'}
-];
-const PHOTO_MAP=[0,2,4,0,6,3,1,3,4,6,0,2,4,5,6,5,3,2,1,2,4,1,4,6,0,1,4,1,3,2];
-const sc={};
-function vectorScene(i){const p=PAL[(i/10|0)%3];return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 240' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='g' x2='0' y2='1'><stop offset='0' stop-color='${p[0]}'/><stop offset='1' stop-color='${p[1]}'/></linearGradient></defs><rect width='300' height='240' fill='url(#g)'/>${TY[i%10](...p)}</svg>`).replace(/'/g,'%27')}") center/cover`}
-function scene(i){if(typeof i==='string'&&i.startsWith('data:'))return `url("${i}") center/cover`;i=Number(i)||0;if(!sc[i]){const photo=PHOTO_SCENES[PHOTO_MAP[((i%PHOTO_MAP.length)+PHOTO_MAP.length)%PHOTO_MAP.length]],fallback=vectorScene(i);sc[i]=`url("${photo.url}") center/cover, ${fallback}`}return sc[i]}
-function paint(r=document){$$('[data-sc]',r).forEach(e=>{e.style.background=scene(e.dataset.sc);const p=PHOTO_SCENES[PHOTO_MAP[(Number(e.dataset.sc)||0)%PHOTO_MAP.length]];if(e.tagName!=='BUTTON'){e.setAttribute('role','img');e.setAttribute('aria-label',p.alt)}});$$('[data-i]',r).forEach(e=>{if(e.dataset.i!==''){e.style.background=scene(e.dataset.i);const p=PHOTO_SCENES[PHOTO_MAP[(Number(e.dataset.i)||0)%PHOTO_MAP.length]];if(e.tagName!=='BUTTON'){e.setAttribute('role','img');e.setAttribute('aria-label',p.alt)}}})}
-const SAMPLES=[0,11,22,3,14,25,6,17,28,9,19,5];
 /* state */
-let U={name:'Jordan'},mems=[],boards=[],recv=[],sent=[],drafts=[],friends=[],pend=[],notifs=[],codes=[],uid=100,cur='home',carg=null,mv='map',mf=0,draft=null,inApp=false,peopleBoardId=1,boardTab='wall',memoryDraft=null,myear=0,mauthor='all',notificationPrefs={board:true,postcards:true,reminders:true},uniTab='orbit',selectedOrbitPerson='Maya';
-const APP_PATHS={home:'/app',boards:'/app/boards',mem:'/app/memories',cards:'/app/postcards',uni:'/app/universe'};
-const L=[];const listen=(t,ty,fn,o)=>{t.addEventListener(ty,fn,o);L.push(()=>t.removeEventListener(ty,fn,o))};
-/* persistence: account state lives in lib/demo/storage.ts (localStorage today, database later) */
-const snap=()=>({U,mems,boards,recv,sent,drafts,friends,pend,notifs,codes,uid,notificationPrefs,theme:document.documentElement.dataset.theme||null});
-function restore(s){U=s.U||U;mems=s.mems||[];boards=s.boards||[];recv=s.recv||[];sent=s.sent||[];drafts=s.drafts||[];friends=s.friends||[];pend=s.pend||[];notifs=s.notifs||[];codes=s.codes||[];uid=s.uid||100;notificationPrefs=s.notificationPrefs||notificationPrefs;if(s.theme)document.documentElement.dataset.theme=s.theme;else delete document.documentElement.dataset.theme}
-let saveT,warned=false;const queueSave=()=>{clearTimeout(saveT);saveT=setTimeout(save,60)};
-function save(){if(!inApp)return;const ss=auth.getSession();if(!ss)return;if(!storage.save(ss.email,snap())&&!warned){warned=true;toast('Storage is full. Remove a few large photos to keep saving.')}}
-function doAuth(m,email){const key=auth.key(email),saved=storage.load(key);auth.set(key);
- if(saved){restore(saved);enter('resume')}else if(m==='signup'){enter('signup');U.name=email.split('@')[0].replace(/^./,c=>c.toUpperCase());names();refresh()}else enter('login');
- save();return !!saved}
-function route(p){const m=p.replace(/\/+$/,'')||'/';
- if(m.startsWith('/app')){if(!auth.getSession()){history.replaceState(null,'',B+'/login');route('/login');return}
-  if(!inApp){inApp=true;names();$('#site').hidden=true;$('#app').hidden=false;appPC.fill()}
-  const a=m.split('/').filter(Boolean),v=({boards:'boards',memories:'mem',postcards:'cards',universe:'uni'})[a[1]]||'home';
-  if(v==='boards'&&a[2]&&boards.some(b=>b.id===+a[2]))go('board',+a[2],true);else go(v,null,true);return}
- if(inApp){inApp=false;$('#app').hidden=true;$('#site').hidden=false;endTour()}
- if(m==='/login'||m==='/signup'){$('#auth').classList.add('on');setTab(m.slice(1))}else $('#auth').classList.remove('on')}
-const PLACES={Lisbon:[90,150],Porto:[120,100],Sintra:[140,215],Paris:[215,125],Nairobi:[475,245],Mombasa:[505,275],Naivasha:[450,255],Kisumu:[430,245],Kyoto:[620,170],Seoul:[545,135],Banff:[470,350]};
+let U={name:'Jordan'},mems=[],boards=[],recv=[],sent=[],drafts=[],friends=[],pend=[],notifs=[],codes=[],uid=100,cur='home',carg=null,mv='map',mf=0,draft=null,peopleBoardId=1,boardTab='wall',memoryDraft=null,myear=0,mauthor='all',notificationPrefs={board:true,postcards:true,reminders:true},uniTab='orbit',selectedOrbitPerson='Maya';
+const APP_PATHS={home:'',boards:'/boards',mem:'/memories',cards:'/postcards',uni:'/universe'};
 const TPL=[{k:'baby',l:'Baby',e:'👶',s:15,pr:['First smile','First steps','Monthly milestones']},{k:'mine',l:'Mine',e:'🌙',s:6,pr:['A thought today','Something I learned']},{k:'rel',l:'Relationship',e:'💞',s:0,pr:['How we met','First trip','Little rituals']},{k:'fam',l:'Family',e:'🏡',s:22,pr:['Recipes','Old photos','Reunions']},{k:'fri',l:'Friends',e:'🎉',s:14,pr:['Inside jokes','Road trips']},{k:'trv',l:'Travel',e:'🧭',s:1,pr:['Day one','Best meal','Wrong turns']}];
-const dt=(y,m,d)=>Date.UTC(y,m-1,d);
-const demoMems=()=>[
-{id:1,title:'Last tram',text:'We missed the last tram and found the best dinner of the year.',date:dt(2023,3,14),place:'Lisbon',img:0,boards:[1]},
-{id:2,title:'Sintra hike',text:'Fog, castles and way too many stairs.',date:dt(2023,3,16),place:'Sintra',img:22,boards:[1]},
-{id:3,title:'Port wine',text:'A rooftop in Porto at golden hour.',date:dt(2023,3,19),place:'Porto',img:3,boards:[1]},
-{id:4,title:'Midnight ramen',text:'Kyoto, 1am, the only place still open.',date:dt(2023,11,2),place:'Kyoto',img:6,boards:[1]},
-{id:5,title:'Snowed in',text:'The road closed and we stayed an extra night.',date:dt(2024,12,20),place:'Banff',img:19,boards:[3]},
-{id:6,title:'Cabin dinner',text:'Soup, cards and a very loud fire.',date:dt(2024,12,21),place:'Banff',img:29,boards:[3]},
-{id:7,title:"Grandma's recipe",text:'Two spoons of paprika, never one. She was firm about it.',date:dt(2022,8,5),place:null,img:null,boards:[2]},
-{id:8,title:'First smile',text:'She smiled at the ceiling fan, and then at us.',date:dt(2025,6,9),place:null,img:15,boards:[4]},
-{id:9,title:'Rainy Tuesday thought',text:'Some days the plan is to have no plan.',date:dt(2025,10,14),place:null,img:null,boards:[]},
-{id:10,title:'Seoul at dusk',text:'Neon, street food and a long walk home.',date:dt(2025,10,3),place:'Seoul',img:16,boards:[7]}];
+const L=[];const listen=(t,ty,fn,o)=>{t.addEventListener(ty,fn,o);L.push(()=>t.removeEventListener(ty,fn,o))};
+/* persistence: demo state lives in lib/demo/storage.ts (localStorage) */
+const snap=()=>({U,mems,boards,recv,sent,drafts,friends,pend,notifs,codes,uid,notificationPrefs});
+function restore(s){U=s.U||U;mems=s.mems||[];boards=s.boards||[];recv=s.recv||[];sent=s.sent||[];drafts=s.drafts||[];friends=s.friends||[];pend=s.pend||[];notifs=s.notifs||[];codes=s.codes||[];uid=s.uid||100;notificationPrefs=s.notificationPrefs||notificationPrefs}
+let saveT,warned=false;const queueSave=()=>{clearTimeout(saveT);saveT=setTimeout(save,60)};
+function save(){if(!storage.save(GUEST,snap())&&!warned){warned=true;toast('Storage is full. Remove a few large photos to keep saving.')}}
+function route(){const a=lp().split('/').filter(Boolean),v=({boards:'boards',memories:'mem',postcards:'cards',universe:'uni'})[a[0]]||'home';
+ if(v==='boards'&&a[1]&&boards.some(b=>b.id===+a[1]))go('board',+a[1],true);else go(v,null,true)}
 function seed(){const n=Date.now();U.name='Jordan';mems=demoMems().map((m,i)=>({...m,author:['Jordan','Maya','Jordan','Maya','Sam','Sam','Dad','Jordan','Jordan','Sam'][i]}));drafts=[];
  boards=[['Our Story','rel',0,['Maya']],['Family Roots','fam',22,['Dad','Aunt Rosa']],['Banff with the crew','trv',11,['Maya','Sam']],['Baby Mia','baby',15,['Maya']],['Mine','mine',6,[]],['Friends Night','fri',14,['Sam']],['Autumn in Seoul','trv',16,['Sam']]].map((b,i)=>({id:i+1,name:b[0],tpl:b[1],cover:b[2],members:b[3],owner:'Jordan',memberRoles:Object.fromEntries(b[3].map(n=>[n,'Editor'])),mod:n-i*3*D}));
- friends=[{n:'Maya',ring:0,relation:'Partner'},{n:'Dad',ring:1,relation:'Family'},{n:'Aunt Rosa',ring:1,relation:'Family'},{n:'Sam',ring:2,relation:'Friend'}];selectedOrbitPerson='Maya';
-const APP_PATHS={home:'/app',boards:'/app/boards',mem:'/app/memories',cards:'/app/postcards',uni:'/app/universe'};
-const L=[];const listen=(t,ty,fn,o)=>{t.addEventListener(ty,fn,o);L.push(()=>t.removeEventListener(ty,fn,o))};
-/* persistence: account state lives in lib/demo/storage.ts (localStorage today, database later) */
-const snap=()=>({U,mems,boards,recv,sent,drafts,friends,pend,notifs,codes,uid,notificationPrefs,theme:document.documentElement.dataset.theme||null});
-function restore(s){U=s.U||U;mems=s.mems||[];boards=s.boards||[];recv=s.recv||[];sent=s.sent||[];drafts=s.drafts||[];friends=s.friends||[];pend=s.pend||[];notifs=s.notifs||[];codes=s.codes||[];uid=s.uid||100;notificationPrefs=s.notificationPrefs||notificationPrefs;if(s.theme)document.documentElement.dataset.theme=s.theme;else delete document.documentElement.dataset.theme}
-let saveT,warned=false;const queueSave=()=>{clearTimeout(saveT);saveT=setTimeout(save,60)};
-function save(){if(!inApp)return;const ss=auth.getSession();if(!ss)return;if(!storage.save(ss.email,snap())&&!warned){warned=true;toast('Storage is full. Remove a few large photos to keep saving.')}}
-function doAuth(m,email){const key=auth.key(email),saved=storage.load(key);auth.set(key);
- if(saved){restore(saved);enter('resume')}else if(m==='signup'){enter('signup');U.name=email.split('@')[0].replace(/^./,c=>c.toUpperCase());names();refresh()}else enter('login');
- save();return !!saved}
-function route(p){const m=p.replace(/\/+$/,'')||'/';
- if(m.startsWith('/app')){if(!auth.getSession()){history.replaceState(null,'',B+'/login');route('/login');return}
-  if(!inApp){inApp=true;names();$('#site').hidden=true;$('#app').hidden=false;appPC.fill()}
-  const a=m.split('/').filter(Boolean),v=({boards:'boards',memories:'mem',postcards:'cards',universe:'uni'})[a[1]]||'home';
-  if(v==='boards'&&a[2]&&boards.some(b=>b.id===+a[2]))go('board',+a[2],true);else go(v,null,true);return}
- if(inApp){inApp=false;$('#app').hidden=true;$('#site').hidden=false;endTour()}
- if(m==='/login'||m==='/signup'){$('#auth').classList.add('on');setTab(m.slice(1))}else $('#auth').classList.remove('on')}uniTab='orbit';pend=[];codes=[];peopleBoardId=1;boardTab='wall';memoryDraft=null;
+ friends=[{n:'Maya',ring:0,relation:'Partner'},{n:'Dad',ring:1,relation:'Family'},{n:'Aunt Rosa',ring:1,relation:'Family'},{n:'Sam',ring:2,relation:'Friend'}];selectedOrbitPerson='Maya';uniTab='orbit';pend=[];codes=[];peopleBoardId=1;boardTab='wall';memoryDraft=null;
  recv=[{from:'Maya',front:'Greetings from Sintra',msg:'Miss you! The tram was late again.',img:22,font:'Caveat',stamp:0,status:'Received'},{from:'Dad',front:'Old photos found',msg:"Found Grandma's photos. Added to the board.",img:8,font:'Reenie Beanie',stamp:4,status:'Received'}];
  sent=[{to:'Maya',front:'Hello from Kyoto',msg:'The ramen was worth it.',img:6,font:'Kalam',stamp:3,status:'Delivered'}];
  notifs=[{id:1,ic:'📒',who:'Maya',txt:'added a memory to Our Story',time:'10m',unread:1},{id:2,ic:'📷',who:'Aunt Rosa',txt:'added an old photograph to Family Roots',time:'2h',unread:1},{id:3,ic:'💌',who:'Dad',txt:'sent you a postcard',time:'1d'},{id:4,ic:'📅',who:'LifeMap',txt:'On this day: "Snowed in"',time:'1d'},{id:5,ic:'▶️',who:'LifeMap',txt:'A journey replay is ready for Banff with the crew',time:'3d'}];
 } 
 const incomingInvites=[{code:'LM-9ZKT-4HMV',owner:'Nova',boardName:'Kyoto 2025 · shared journal',tpl:'trv',cover:6,exp:Date.now()+5*D,used:false},{code:'LM-EXPD-5R2T',owner:'Ivy',boardName:'Old travel notes',tpl:'trv',cover:11,exp:Date.now()-2*D,used:false}];
-function empty(){U.name='Alex';mems=[];boards=[];recv=[];sent=[];drafts=[];friends=[];selectedOrbitPerson=null;uniTab='orbit';pend=[];codes=[];peopleBoardId=null;memoryDraft=null;notifs=[{id:1,ic:'✨',who:'LifeMap',txt:'Welcome. Create a first memory to begin your scrapbook.',time:'now',unread:1}]} 
 /* modal helpers */
 function openM(h){$('#mbox').innerHTML=h;paint($('#mbox'));$('#mdl').classList.add('on')}
-function closeM(){$('#mdl').classList.remove('on');const a=$('#auth');if(a.classList.contains('on')){a.classList.remove('on');if(!inApp&&/^\/(login|signup)$/.test(lp()))history.replaceState(null,'',B+'/')}}
-/* map */
-const LAND=`<path d="M30 120C70 60 150 50 210 90C250 120 270 180 240 240C210 300 120 320 70 270C20 230 10 160 30 120Z" fill="var(--land)" stroke="#8c7f66"/><path d="M330 150C380 100 470 90 540 130C600 170 650 150 700 110C760 80 790 150 760 210C730 280 640 300 560 270C480 250 440 300 380 280C320 250 300 190 330 150Z" fill="var(--land)" stroke="#8c7f66"/><path d="M420 320C470 310 520 340 500 375C470 395 410 380 420 320Z" fill="var(--land)" stroke="#8c7f66"/><path d="M0 100H800M0 200H800M0 300H800M200 0V400M400 0V400M600 0V400" stroke="#8c7f66" stroke-width=".6" opacity=".5"/>`;
-function mkMap(root,all,o={}){
- const list=all.filter(m=>m.place&&PLACES[m.place]).sort((a,b)=>a.date-b.date);
- const byPlace=new Map();list.forEach((m,i)=>{if(!byPlace.has(m.place))byPlace.set(m.place,[]);byPlace.get(m.place).push(i)});
- const locations=[...byPlace.entries()].map(([place,indices])=>({place,indices,xy:PLACES[place]}));
- root.innerHTML=`<div class="mapwrap"><svg viewBox="0 0 800 400" role="img" aria-label="Map of pinned memories"><defs><pattern id="mapgrain" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="3" r=".6" fill="#8c7f66" opacity=".25"/></pattern></defs>${LAND}<rect width="800" height="400" fill="url(#mapgrain)" opacity=".45"/><g class="th" fill="none" stroke="#b3342b" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="7 6"></g><g class="pn"></g></svg>${locations.length?'':'<div class="mempty"><b class="hand">Your map is waiting for a pin</b><span>Add a location to a memory, or keep it as a note without a place.</span><button class="btn" data-newmem>Create a memory</button></div>'}<div class="journey-controls"><button class="btn rp"${list.length?'':' disabled'}>▶ Play journey</button><button class="btn alt prev"${list.length?'':' disabled'} aria-label="Previous memory">←</button><button class="btn alt next"${list.length?'':' disabled'} aria-label="Next memory">→</button><input class="scrub" aria-label="Journey position" type="range" min="0" max="${Math.max(0,list.length-1)}" value="0"${list.length?'':' disabled'}><select class="speed" aria-label="Replay speed"><option value="2200">1×</option><option value="1400">1.5×</option><option value="900">2×</option></select><span class="journey-progress">${list.length?'0 / '+list.length:'0 / 0'}</span></div><div class="map-memory"><div class="map-memory-copy"><span class="hand">${list.length?'Choose a pin or press play':'Your memories, in their own time'}</span><p class="note">${list.length?'Replay follows the dates in this board. Notes without a location remain in the timeline.':'A place is optional. Every story still belongs in your scrapbook.'}</p></div></div></div>${o.fan?'<div class="fan"></div>':''}`;
- const th=$('.th',root),pn=$('.pn',root),note=$('.note',root),scrub=$('.scrub',root),progress=$('.journey-progress',root),rp=$('.rp',root),speed=$('.speed',root),card=$('.map-memory',root),fan=$('.fan',root);
- const legs=[],pins=[];let active=-1,timer=null,playing=false;
- locations.forEach((loc,i)=>{
-  const [x,y]=loc.xy,g=document.createElementNS(NS,'g');g.setAttribute('tabindex','0');g.setAttribute('role','button');g.setAttribute('aria-label',loc.place+', '+loc.indices.length+' memories');g.dataset.loc=String(i);
-  g.innerHTML=`<circle cx="${x}" cy="${y}" r="${loc.indices.length>1?13:9}" fill="#b3342b" stroke="#fff" stroke-width="2.5"/><circle cx="${x-2}" cy="${y-2}" r="3" fill="#ffb1a6"/><text class="mp" x="${x+16}" y="${y+4}">${esc(loc.place)}</text>${loc.indices.length>1?`<text class="location-count" x="${x}" y="${y+3}">${loc.indices.length}</text>`:''}`;
-  g.onclick=()=>setActive(loc.indices[0]);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setActive(loc.indices[0])}};pn.appendChild(g);pins.push(g);
-  if(i){const [px,py]=locations[i-1].xy,path=document.createElementNS(NS,'path');path.setAttribute('d',`M${px} ${py}Q${(px+x)/2} ${Math.min(py,y)-55-(i%2)*24} ${x} ${y}`);path.style.opacity='.2';th.appendChild(path);legs.push(path)}
- });
- const polHTML=m=>`<div class="pol"><i class="tape"></i><div class="ph" data-i="${m.img==null?'':m.img}">${m.img==null?'📝':''}</div><p class="hand">${esc(m.title)}</p></div>`;
- function setActive(i){if(!list.length)return;active=Math.max(0,Math.min(list.length-1,i));const m=list[active],groupIndex=locations.findIndex(x=>x.place===m.place);
-  pins.forEach((p,j)=>p.classList.toggle('active',j===groupIndex));legs.forEach((l,j)=>{l.style.opacity=j<groupIndex?'1':'.2';l.style.strokeDasharray='7 6'});
-  scrub.value=String(active);progress.textContent=(active+1)+' / '+list.length;
-  const copies=byPlace.get(m.place)||[];card.innerHTML=`${polHTML(m)}<div class="map-memory-copy"><span class="hand">${esc(m.title)}</span><p>${esc(m.text||'A moment worth keeping.')}</p><small>${esc(m.place)} · ${fmt(m.date)} · ${copies.length} ${copies.length===1?'memory':'memories'} here</small><div><button class="btn alt sm open-map-memory" type="button">Open memory</button>${copies.length>1?` <button class="btn alt sm other-place" type="button">Next memory here</button>`:''}</div></div>`;paint(card);
-  $('.open-map-memory',card).onclick=()=>openMem(m.id);const other=$('.other-place',card);if(other)other.onclick=()=>{const at=copies.indexOf(active);setActive(copies[(at+1)%copies.length])};
-  if(fan){fan.innerHTML='';fan.insertAdjacentHTML('beforeend',polHTML(m));paint(fan)}
-  note.textContent=`${m.place} · ${fmt(m.date)} · ${active+1} of ${list.length}`;
- }
- function pause(){if(timer){clearTimeout(timer);timer=null}playing=false;rp.textContent='▶ Resume journey'}
- function play(){if(!list.length)return;if(active>=list.length-1)active=-1;playing=true;rp.textContent='Ⅱ Pause';const tick=()=>{if(!playing)return;if(active<list.length-1){setActive(active+1);timer=setTimeout(tick,Number(speed.value))}else{pause();note.textContent='Journey complete. '+list.length+' located memories, one thread.'}};tick()}
- rp.onclick=()=>playing?pause():play();$('.prev',root).onclick=()=>{pause();setActive(active<=0?0:active-1)};$('.next',root).onclick=()=>{pause();setActive(active<0?0:Math.min(list.length-1,active+1))};scrub.oninput=()=>{pause();setActive(+scrub.value)};
- pins.forEach(()=>{});return {replay(){pause();active=-1;play()},pause};
-}
+function closeM(){$('#mdl').classList.remove('on')}
 /* memory views */
-const fmt=t=>new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
 function memCard(m){return m.img!=null?`<div class="pol" data-mem="${m.id}" role="button" tabindex="0"><i class="tape"></i><div class="ph" data-i="${m.img}"></div><p class="hand">${esc(m.title)}</p></div>`:`<div class="slip" data-mem="${m.id}" role="button" tabindex="0"><i class="tape"></i><b class="hand" style="font-size:26px">${esc(m.title)}</b><br><span class="hand">${esc(m.text.slice(0,90))}</span></div>`}
 function openMem(id){const m=mems.find(x=>x.id===id);if(!m)return;openM(`<div class="story">${m.img!=null?`<div class="ph" data-i="${m.img}" style="aspect-ratio:16/9"></div>`:''}<span class="section-kicker">A saved moment</span><h3>${esc(m.title)}</h3><p class="hand" style="font-size:24px;margin:0">${fmt(m.date)}${m.place?' · '+esc(m.place):''}</p><p>${esc(m.text||'A moment worth remembering.')}</p><div class="chips">${(m.boards||[]).map(b=>`<span class="chip on">${esc((boards.find(x=>x.id===b)||{}).name||'')}</span>`).join('')||'<span class="chip">Personal · only you</span>'}</div><small>Location display: ${esc(m.locationMode||'Exact pin')}${m.datePrecision==='approx'?' · Approximate date':''}</small><div class="memory-actions"><button class="btn" id="editMemory">Edit memory</button><button class="btn alt" id="deleteMemory">Delete</button><button class="btn alt" data-close>Close</button></div></div>`);$('#editMemory').onclick=()=>memForm({id});$('#deleteMemory').onclick=()=>{mems=mems.filter(x=>x.id!==id);boards.forEach(b=>b.mod=Date.now());closeM();refresh();toast('Memory removed from this demo')};paint($('#mbox'))}
 function memForm(pre={}){const existing=pre.id?mems.find(x=>x.id===pre.id):null,source=existing||pre.draft||null;let pick=source?.img??null;let chosenBoards=source?[...(source.boards||[])]:boards.filter(b=>b.id===pre.board).map(b=>b.id);const today=new Date().toISOString().slice(0,10);const dateVal=source?new Date(source.date).toISOString().slice(0,10):today;
@@ -157,7 +54,7 @@ function rMem(){
  $('#mchips').innerHTML=`<div style="width:100%;font-size:12px;font-weight:700;color:var(--soft)">COLLECTION</div><button class="chip${mf?'':' on'}" data-mf="0">All boards</button>`+boards.map(b=>`<button class="chip${mf===b.id?' on':''}" data-mf="${b.id}">${esc(b.name)}</button>`).join('')+`<div style="width:100%;font-size:12px;font-weight:700;color:var(--soft);margin-top:6px">YEAR</div><button class="chip${myear?'':' on'}" data-my="0">All years</button>`+years.map(y=>`<button class="chip${myear===y?' on':''}" data-my="${y}">${y}</button>`).join('')+`<div style="width:100%;font-size:12px;font-weight:700;color:var(--soft);margin-top:6px">CONTRIBUTOR</div><button class="chip${mauthor==='all'?' on':''}" data-ma="all">Everyone</button>`+authors.map(a=>`<button class="chip${mauthor===a?' on':''}" data-ma="${esc(a)}">${esc(a)}</button>`).join('');
  const L=mems.filter(m=>(!mf||m.boards.includes(mf))&&(!myear||new Date(m.date).getFullYear()===myear)&&(mauthor==='all'||(m.author||U.name)===mauthor)),v=$('#mview');
  if(!mems.length&&mv!=='map'){v.innerHTML=`<div class="empty"><div class="pcard">📝</div><h3>No memories yet</h3><p>A memory is a story. It can be a note, with or without a photo or a place.</p><button class="btn" data-newmem>Create your first memory</button></div>`;return}
- if(mv==='map')mkMap(v,L,{fan:1});
+ if(mv==='map')mkMap(v,L,{fan:1,open:openMem});
  else if(mv==='wall')v.innerHTML=`<label style="max-width:380px">Search memories<input id="memorySearch" placeholder="Search titles, stories or places"></label><div class="wall" id="memoryWall">${L.map(memCard).join('')||'<small>Nothing in this collection yet.</small>'}</div>`;
  else{const ys={};[...L].sort((a,b)=>b.date-a.date).forEach(m=>(ys[new Date(m.date).getUTCFullYear()]??=[]).push(m));v.innerHTML=Object.keys(ys).sort((a,b)=>b-a).map(y=>`<div class="sheet"><h3>${y}</h3>${ys[y].map(m=>`<div class="timeline-item"><span class="timeline-date">${new Date(m.date).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span><div><a href="#" data-mem="${m.id}" style="color:var(--ink);font-weight:700">${esc(m.title)}</a><p style="margin:2px 0;color:var(--soft);font-size:13px">${esc(m.place||'No location')} · ${(m.boards||[]).length?'On '+(m.boards.length)+' board(s)':'Personal memory'}</p><span style="font-size:14px">${esc((m.text||'').slice(0,150))}</span></div></div>`).join('')}</div>`).join('')}
  paint(v);const search=$('#memorySearch');if(search)search.oninput=()=>{$$('#memoryWall [data-mem]').forEach(card=>{const m=mems.find(x=>x.id===+card.dataset.mem);card.hidden=!!m&&!`${m.title} ${m.text} ${m.place||''}`.toLowerCase().includes(search.value.toLowerCase())})};
@@ -166,7 +63,7 @@ function rMem(){
 const boardCard=b=>`<div class="pol bc" data-board="${b.id}" role="button" tabindex="0"><i class="tape"></i><div class="ph" data-i="${b.cover}"></div><p class="hand">${esc(b.name)}</p></div>`;
 function rHome(){const h=new Date().getHours();$('#greet').textContent=`Good ${h<12?'morning':h<18?'afternoon':'evening'}, ${U.name}`;const sh=$('#startCard');if(sh){sh.querySelector('h3').textContent=mems.length?'Add another moment to the story.':'Your first page starts with one memory.';sh.querySelector('p').textContent=mems.length?'A few new words, a photograph or a small detail can make your scrapbook richer.':'Add a photo or a few words. A location is optional; the story is what matters.';const first=sh.querySelector('[data-newmem]');if(first)first.textContent=mems.length?'Create a memory':'Create your first memory';const old=sh.querySelector('#resumeMemoryDraft');if(old)old.remove();if(memoryDraft){const b=document.createElement('button');b.className='btn alt';b.id='resumeMemoryDraft';b.textContent='Continue memory draft';b.onclick=()=>memForm({draft:memoryDraft});sh.querySelector('.onboarding-actions').appendChild(b)}}
  $('#bgrid').innerHTML=`<div class="pol bc new" data-newboard role="button" tabindex="0"><i class="tape"></i><div class="ph">＋</div><p class="hand">New board</p></div>`+[...boards].sort((a,b)=>b.mod-a.mod).slice(0,5).map(boardCard).join('');paint($('#bgrid'));
- mkMap($('#dmap'),mems,{});const n=new Date(),o=mems.filter(m=>{const d=new Date(m.date);return d.getUTCMonth()===n.getMonth()&&d.getUTCDate()===n.getDate()&&d.getUTCFullYear()<n.getFullYear()});
+ mkMap($('#dmap'),mems,{open:openMem});const n=new Date(),o=mems.filter(m=>{const d=new Date(m.date);return d.getUTCMonth()===n.getMonth()&&d.getUTCDate()===n.getDate()&&d.getUTCFullYear()<n.getFullYear()});
  $('#otd').innerHTML=o.length?`<div class="wall">${o.map(m=>`<div>${memCard(m)}<p class="hand" style="text-align:center;font-size:22px;margin:8px 0 0">${n.getFullYear()-new Date(m.date).getUTCFullYear()} year(s) ago today</p></div>`).join('')}</div>`:'<p class="hand" style="font-size:22px;margin:0">Nothing from this day yet. Today’s memories will show up here next year.</p>';paint($('#otd'))}
 function rBoards(){const l=$('#blist');if(!boards.length){l.innerHTML=`<div class="empty"><h3>Start your first board</h3><p>Pick a kind of story to begin with.</p><div class="tpl" style="max-width:900px;margin:auto">${TPL.map(t=>`<button data-newboard="${t.k}"><div class="ph" data-i="${t.s}"></div><span><b>${t.e} ${t.l}</b></span></button>`).join('')}</div></div>`}
  else l.innerHTML=`<div class="grid3">${[...boards].sort((a,b)=>b.mod-a.mod).map(boardCard).join('')}</div>`;paint(l)}
@@ -176,7 +73,7 @@ function rBoard(id){const b=boards.find(x=>x.id===id);if(!b)return go('boards');
  const roleHtml=roleNames.map(n=>`<span class="chip ${n===(b.owner||U.name)?'on':''}">${esc(n)} · ${esc(n===(b.owner||U.name)?'Owner':(b.memberRoles||{})[n]||'Editor')}</span>`).join('');
  $('#bdet').innerHTML=`<p><button class="btn alt sm" data-go="boards">← All boards</button></p><div class="board-cover" style="background:${scene(b.cover)}"><div><span class="privacy-pill">Private board</span><h2 style="color:white;margin-top:10px">${esc(b.name)}</h2><span>${t.e} ${t.l} collection · ${L.length} memories</span></div></div><div class="mag" style="margin-top:18px"><div><span class="hand" style="font-size:24px">A story in progress</span><p style="margin:10px 0 4px"><b>People on this board</b></p><div class="chips">${roleHtml||'<span class="chip">Only you</span>'}</div><p style="margin:12px 0 4px"><b>Story prompts</b></p><div class="chips">${t.pr.map(p=>`<span class="chip">${p}</span>`).join('')}</div><div class="memory-actions"><button class="btn" data-newmem="${id}">Add a memory</button><button class="btn alt" id="boardInvite">Invite someone</button></div></div><div><h3>About this board</h3><p style="color:var(--soft)">${b.tpl==='fam'?'Keep family stories, photographs, recipes and roots together.':'A private collection for the memories that belong together.'}</p><p><b>Shared only with its invited members.</b></p><small>Board access is separate from your other LifeMap collections.</small></div></div><div class="board-detail-nav">${tabs.map(([k,l])=>`<button class="chip ${boardTab===k?'on':''}" data-btab="${k}">${l}</button>`).join('')}</div><div id="boardContent"></div>`;
  const content=$('#boardContent');
- if(boardTab==='map')mkMap(content,L,{fan:1});
+ if(boardTab==='map')mkMap(content,L,{fan:1,open:openMem});
  else if(boardTab==='timeline'){const sorted=[...L].sort((a,b)=>b.date-a.date);content.innerHTML=sorted.length?`<div class="sheet"><h3>Memories in this board</h3>${sorted.map(m=>`<div class="timeline-item"><span class="timeline-date">${fmt(m.date)}</span><div><a href="#" data-mem="${m.id}" style="color:var(--ink);font-weight:700">${esc(m.title)}</a><p style="margin:2px 0;color:var(--soft);font-size:13px">${esc(m.place||'No location')}</p>${esc((m.text||'').slice(0,130))}</div></div>`).join('')}</div>`:'<div class="empty">This board is ready for its first memory.</div>'}
  else if(boardTab==='family'){
   content.innerHTML=`<div class="sheet"><span class="section-kicker">Family connections</span><h3>Family tree</h3><p style="color:var(--soft)">A private visual index for relatives and the memories connected to them.</p><div class="tree"><div class="tree-level"><button class="tree-node" data-family="Grandma Rose"><strong>Grandma Rose</strong><small>Grandparent</small></button><button class="tree-node" data-family="Grandpa James"><strong>Grandpa James</strong><small>Grandparent</small></button></div><div class="tree-connector"></div><div class="tree-level"><button class="tree-node" data-family="Dad"><strong>Dad</strong><small>Parent</small></button><button class="tree-node" data-family="Aunt Rosa"><strong>Aunt Rosa</strong><small>Aunt</small></button></div><div class="tree-connector"></div><div class="tree-level"><button class="tree-node" data-family="Jordan"><strong>Jordan</strong><small>You</small></button><button class="tree-node" data-family="Mia"><strong>Mia</strong><small>Family</small></button></div></div><small>Later, family members can be linked to memories, dates and shared photographs.</small></div>`;
@@ -200,27 +97,12 @@ function wizard(k){const w={step:1,tpl:TPL.find(t=>t.k===k)||null,name:'',cover:
  $('#wb').onclick=()=>s>1?(save(),w.step--,draw()):closeM();
  $('#wnx').onclick=()=>{save();if(s<4){w.step++;draw()}else{const id=++uid;boards.unshift({id,name:w.name||(w.tpl.l+' board'),tpl:w.tpl.k,cover:w.cover,members:[...w.people],owner:U.name,memberRoles:Object.fromEntries(w.people.map(n=>[n,'Editor'])),mod:Date.now()});w.pick.forEach(i=>mems.find(m=>m.id===i).boards.push(id));if(w.note.trim())mems.unshift({id:++uid,title:w.note.slice(0,28),text:w.note,date:Date.now(),place:null,img:null,boards:[id]});closeM();toast('Board created');go('board',id)}}};
  const save=()=>{const n=$('#wn');if(n)w.name=n.value;const q=$('#wnote');if(q)w.note=q.value};draw()}
-/* postcards */
-const FONTS=[['Caveat',24],['Homemade Apple',17],['Reenie Beanie',30],['Kalam',20],['DM Sans',17]],STAMPS=[['✈️','#b3342b'],['🌸','#c9788c'],['💌','#b3342b'],['🧭','#2f6b6a'],['🕊️','#6b5a8c'],['🌍','#8a6d2f'],['⭐','#6b5a8c']];
-function composer(root,app){const st={img:0,font:'Caveat',stamp:0,msg:'Dear Maya, the tram was late again and I loved every minute. Wish you were here.',front:'Greetings from Lisbon'};
- root.innerHTML=`<div class="pcgrid"><div><div class="flip"><div><div class="face front"><span class="ftx"></span></div><div class="face bk"><div class="msg"></div><div class="addr"><i></i><i></i><i></i></div><div class="stamp"></div><div class="pm">LISBOA<br>${new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'}).toUpperCase()}<br>${new Date().getFullYear()}</div></div></div></div><button class="rot" type="button"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 3v5h-5"/></svg>Rotate</button> <span class="hand" style="font-size:22px">Rotate the card to write on the back</span></div>
- <div><b>Front picture</b><div class="samples">${SAMPLES.map(i=>`<button type="button" data-i="${i}" aria-label="Sample picture"></button>`).join('')}</div><label class="up">Upload your own<input type="file" accept="image/*" hidden></label>
- <label>Front title<input class="ft"></label><b>Handwriting</b><div class="opts fonts">${FONTS.map(f=>`<button type="button" data-f="${f[0]}" style="font-family:'${f[0]}'">Hello</button>`).join('')}</div><b>Stamp</b><div class="opts stamps">${STAMPS.map((s,i)=>`<button type="button" data-s="${i}" aria-label="Stamp ${i+1}">${s[0]}</button>`).join('')}</div>
- <label>Message<textarea class="tx"></textarea></label>${app?'<label>Share within a board<select class="to-board"></select><span class="form-help">Only people already invited to that board will appear below.</span></label><label>Send to<select class="to"></select></label>':''}<div class="memory-actions"><button class="btn alt save-pc-draft" type="button">Save draft</button><button class="btn sv" type="button">Save / send postcard</button></div><p style="margin:6px 0 0"><small>${app?'Keep it as a private memory or send it to someone on a shared board.':'Choose a stamp and handwriting, then keep the design as a private draft.'}</small></p></div></div>`;
- const q=s=>$(s,root),fl=q('.flip');
- function sync(){q('.front').style.background=scene(st.img);q('.ftx').textContent=st.front;const f=FONTS.find(x=>x[0]===st.font);const m=q('.msg');m.textContent=st.msg;m.style.fontFamily=`'${st.font}'`;m.style.fontSize=f[1]+'px';const sp=q('.stamp');sp.textContent=STAMPS[st.stamp][0];sp.style.borderColor=STAMPS[st.stamp][1];
-  $$('.samples button',root).forEach(b=>{b.style.background=scene(b.dataset.i);b.setAttribute('aria-pressed',String(st.img)===b.dataset.i)});$$('.fonts button',root).forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===st.font));$$('.stamps button',root).forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===st.stamp));q('.ft').value=st.front;q('.tx').value=st.msg}
- const flip=()=>{fl.classList.toggle('back');q('.rot').style.animation='none'};fl.onclick=flip;q('.rot').onclick=flip;
- $$('.samples button',root).forEach(b=>b.onclick=()=>{st.img=+b.dataset.i;sync()});$$('.fonts button',root).forEach(b=>b.onclick=()=>{st.font=b.dataset.f;fl.classList.add('back');sync()});$$('.stamps button',root).forEach(b=>b.onclick=()=>{st.stamp=+b.dataset.s;fl.classList.add('back');sync()});
- q('.ft').oninput=e=>{st.front=e.target.value;q('.ftx').textContent=st.front};q('.tx').oninput=e=>{st.msg=e.target.value;q('.msg').textContent=st.msg;fl.classList.add('back')};
- q('input[type=file]').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{st.img=r.result;sync();fl.classList.remove('back')};r.readAsDataURL(f)};
- q('.save-pc-draft').onclick=()=>{if(!app){draft={...st};$('#auth').classList.add('on');setTab('signup');$('#authN').hidden=false;$('#authN').textContent='Your postcard draft will be waiting for you after you sign up.';return}const item={...st,id:Date.now(),savedAt:Date.now()};drafts.unshift(item);toast('Postcard draft saved in this preview')};
- q('.sv').onclick=()=>{if(!app){draft={...st};$('#auth').classList.add('on');setTab('signup');$('#authN').hidden=false;$('#authN').textContent='Your postcard design will be waiting for you after you sign up.';return}
-  const to=q('.to').value,boardId=+q('.to-board').value,board=boards.find(b=>b.id===boardId);if(to!=='me'&&(!board||!board.members.includes(to)))return toast('Choose a board and a person who belongs to it');
+let pt='recv';
+const account={user:()=>U,boards:()=>boards,
+ saveDraft(st){drafts.unshift({...st,id:Date.now(),savedAt:Date.now()});toast('Postcard draft saved in this preview')},
+ send(st,to,boardId){const board=boards.find(b=>b.id===boardId);if(to!=='me'&&(!board||!board.members.includes(to)))return toast('Choose a board and a person who belongs to it');
   mems.unshift({id:++uid,title:st.front,text:st.msg,date:Date.now(),place:null,img:st.img,boards:to==='me'?[]:[boardId],postcard:1,author:U.name});
-  if(to==='me'){toast('Postcard saved privately as a memory')}else{sent.unshift({to,boardName:board.name,front:st.front,msg:st.msg,img:st.img,font:st.font,stamp:st.stamp,status:'Sent'});toast('Postcard sent to '+to);pcTab('sent')}};
- sync();return {set(o){Object.assign(st,o);sync();fl.classList.remove('back')},fill(){const s=q('.to'),bs=q('.to-board');if(!s||!bs)return;const shared=boards.filter(b=>b.members.some(n=>n!==U.name));bs.innerHTML='<option value="">Choose a board</option>'+shared.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('');const fillPeople=()=>{const b=boards.find(x=>x.id===+bs.value);s.innerHTML='<option value="me">Only me (private memory)</option>'+(b?b.members.filter(n=>n!==U.name).map(n=>`<option>${esc(n)}</option>`).join(''):'')};bs.onchange=fillPeople;fillPeople()},to(n){const s=q('.to');if(s)s.value=n}}}
-let appPC,landPC,pt='recv';
+  if(to==='me'){toast('Postcard saved privately as a memory')}else{sent.unshift({to,boardName:board.name,front:st.front,msg:st.msg,img:st.img,font:st.font,stamp:st.stamp,status:'Sent'});toast('Postcard sent to '+to);pcTab('sent')}}};
 function pcTab(k){pt=k;$$('#ptabs button').forEach(b=>b.classList.toggle('on',b.dataset.pt===k));$('#cwrite').hidden=k!=='write';$('#clist').hidden=k==='write';if(k!=='write')rPc();else appPC.fill()}
 function rPc(){const L=pt==='recv'?recv:pt==='sent'?sent:drafts,l=$('#clist');
  if(!L.length){l.innerHTML=`<div class="empty"><div class="pcard">✉️</div><h3>${pt==='recv'?'No postcards received yet':pt==='sent'?'You haven’t sent a postcard yet':'No postcard drafts yet'}</h3><p>Write one with your own picture, handwriting and stamp. You can keep it private or send it to someone on a shared board.</p><button class="btn" data-pt="write">Write a postcard</button></div>`;return}
@@ -276,15 +158,15 @@ function rNotifs(){const L=notifs.filter(n=>nt==='all'||(nt==='unread'&&n.unread
 function closePanels(){$('#npanel').hidden=true;$('#amenu').hidden=true}
 $('#actbtn').onclick=e=>{e.stopPropagation();const o=$('#npanel').hidden;closePanels();if(o){nt='all';rNotifs();$('#npanel').hidden=false;notifs.forEach(n=>{if(!n.act)n.unread=0});dot()}};
 $('#avb').onclick=e=>{e.stopPropagation();const o=$('#amenu').hidden;closePanels();$('#amenu').hidden=!o};
-$('#mSet').onclick=()=>{closePanels();openM(`<span class="section-kicker">Your account, your keepsakes</span><h3>Settings</h3><label>Display name<input id="sn" value="${esc(U.name)}"></label><label>Theme<select id="themeSel"><option value="light">Warm paper</option><option value="dark">Night scrapbook</option><option value="system">Use device setting</option></select></label><div class="sheet" style="padding:12px;margin:12px 0"><b>Privacy</b><p style="margin:4px 0;font-size:13px">Boards are private unless you invite someone. There is no public profile, public feed or public discovery.</p><span class="privacy-pill">Private by default</span></div><div class="sheet" style="padding:12px;margin:12px 0"><b>Notifications</b><label><input id="prefBoard" type="checkbox" style="width:auto;margin:0 6px 0 0" ${notificationPrefs.board?'checked':''}>Board contributions</label><label><input id="prefCards" type="checkbox" style="width:auto;margin:0 6px 0 0" ${notificationPrefs.postcards?'checked':''}>Postcards</label><label><input id="prefReminders" type="checkbox" style="width:auto;margin:0 6px 0 0" ${notificationPrefs.reminders?'checked':''}>Memory reminders</label></div><p><button class="btn" id="ssv">Save settings</button> <button class="btn alt" id="stu">Replay tutorial</button> <button class="btn alt" id="exportDemo">Export my data</button> <button class="btn alt" data-close>Close</button></p>`);$('#themeSel').value=document.documentElement.dataset.theme||'light';$('#ssv').onclick=()=>{U.name=$('#sn').value.trim()||U.name;notificationPrefs={board:$('#prefBoard').checked,postcards:$('#prefCards').checked,reminders:$('#prefReminders').checked};const theme=$('#themeSel').value;if(theme==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=theme;names();closeM();refresh();toast('Settings saved')};$('#stu').onclick=()=>{closeM();tour()};$('#exportDemo').onclick=()=>{const blob=new Blob([JSON.stringify({user:U,boards,memories:mems,postcards:{received:recv,sent,drafts},inviteCodes:codes},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='lifemap-export.json';a.click();URL.revokeObjectURL(url);toast('Data export created')}};
-$('#mTour').onclick=()=>{closePanels();tour()};$('#mOut').onclick=()=>leave();
+$('#mSet').onclick=()=>{closePanels();openM(`<span class="section-kicker">Your account, your keepsakes</span><h3>Settings</h3><label>Display name<input id="sn" value="${esc(U.name)}"></label><div class="sheet" style="padding:12px;margin:12px 0"><b>Privacy</b><p style="margin:4px 0;font-size:13px">Boards are private unless you invite someone. There is no public profile, public feed or public discovery.</p><span class="privacy-pill">Private by default</span></div><div class="sheet" style="padding:12px;margin:12px 0"><b>Notifications</b><label><input id="prefBoard" type="checkbox" style="width:auto;margin:0 6px 0 0" ${notificationPrefs.board?'checked':''}>Board contributions</label><label><input id="prefCards" type="checkbox" style="width:auto;margin:0 6px 0 0" ${notificationPrefs.postcards?'checked':''}>Postcards</label><label><input id="prefReminders" type="checkbox" style="width:auto;margin:0 6px 0 0" ${notificationPrefs.reminders?'checked':''}>Memory reminders</label></div><p><button class="btn" id="ssv">Save settings</button> <button class="btn alt" id="stu">Replay tutorial</button> <button class="btn alt" id="exportDemo">Export my data</button> <button class="btn alt" data-close>Close</button></p>`);$('#ssv').onclick=()=>{U.name=$('#sn').value.trim()||U.name;notificationPrefs={board:$('#prefBoard').checked,postcards:$('#prefCards').checked,reminders:$('#prefReminders').checked};names();closeM();refresh();toast('Settings saved')};$('#stu').onclick=()=>{closeM();tour()};$('#exportDemo').onclick=()=>{const blob=new Blob([JSON.stringify({user:U,boards,memories:mems,postcards:{received:recv,sent,drafts},inviteCodes:codes},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='lifemap-export.json';a.click();URL.revokeObjectURL(url);toast('Data export created')}};
+$('#mTour').onclick=()=>{closePanels();tour()};$('#mOut').onclick=()=>{save();location.assign('/')};
 const names=()=>{$$('[data-name]').forEach(e=>e.textContent=U.name);$$('[data-me]').forEach(e=>e.textContent=U.name[0])};
 /* nav + events */
-function go(v,arg,silent){cur=v;carg=arg;if(inApp&&!silent){const p=v==='board'?'/app/boards/'+arg:APP_PATHS[v];if(p&&lp()!==p)history.pushState(null,'',B+p)}$$('.view').forEach(x=>x.hidden=x.id!=='v-'+v);$$('.nv').forEach(b=>b.classList.toggle('on',b.dataset.go===(v==='board'?'boards':v)));({home:rHome,boards:rBoards,board:()=>rBoard(arg),mem:rMem,cards:rCards,uni:()=>{rPeople();setUniverseTab(uniTab)}})[v]();closePanels();scrollTo(0,0)}
+function go(v,arg,silent){cur=v;carg=arg;if(!silent){const p=v==='board'?'/boards/'+arg:APP_PATHS[v];if(p!==undefined&&lp()!==p)history.pushState(null,'',B+p)}$$('.view').forEach(x=>x.hidden=x.id!=='v-'+v);$$('.nv').forEach(b=>b.classList.toggle('on',b.dataset.go===(v==='board'?'boards':v)));({home:rHome,boards:rBoards,board:()=>rBoard(arg),mem:rMem,cards:rCards,uni:()=>{rPeople();setUniverseTab(uniTab)}})[v]();closePanels();scrollTo(0,0)}
 const refresh=()=>go(cur,carg);
 listen(document,'click',e=>{const t=e.target;
  if(!$('#npanel').contains(t)&&!$('#amenu').contains(t))closePanels();
- let x;if(x=t.closest('[data-close]'))return closeM();if(t.id==='mdl'||t.id==='auth')return closeM();
+ let x;if(x=t.closest('[data-close]'))return closeM();if(t.id==='mdl')return closeM();
  if(x=t.closest('[data-newmem]'))return memForm({board:+x.dataset.newmem||0});
  if(x=t.closest('[data-newboard]'))return wizard(x.dataset.newboard);
  if(x=t.closest('[data-board]'))return go('board',+x.dataset.board);
@@ -300,39 +182,25 @@ listen(document,'click',e=>{const t=e.target;
  if(x=t.closest('[data-copy]')){const code=x.dataset.copy,c=codes.find(k=>k.code===code),b=c&&boards.find(k=>k.id===c.boardId);const message=`You are invited to contribute to ${b?.name||'a private LifeMap board'}. Redeem this single-use code: ${code}. It expires ${c?fmt(c.exp):'soon'}.`;if(navigator.clipboard?.writeText){navigator.clipboard.writeText(message).then(()=>toast('Invite message copied')).catch(()=>toast(message))}else toast(message);return}
  if(x=t.closest('[data-revoke]')){const c=codes.find(k=>k.code===x.dataset.revoke);if(c){c.revoked=true;rPeople();toast('Invitation revoked')}return}
  if(x=t.closest('[data-remove-person]'))return invitePersonRemoved(x.dataset.removePerson);
- if(x=t.closest('[data-act]')){const n=notifs.find(k=>k.id===+x.dataset.act),ok=x.dataset.v==='1';if(!n)return;if(n.act==='board'&&ok){boards.unshift({id:++uid,name:'Kyoto 2025 · shared journal',tpl:'trv',cover:6,members:[U.name],owner:'Maya',memberRoles:{[U.name]:'Editor'},mod:Date.now()});if(!friends.some(f=>f.n==='Maya'))friends.push({n:'Maya',ring:2,relation:'Collaborator'});}notifs=notifs.filter(k=>k!==n);toast(ok?'Accepted in this demo':'Declined');rNotifs();dot();if(cur==='uni'||cur==='home')refresh();appPC.fill()}
- if(x=t.closest('[data-auth]')){const ss=auth.getSession();if(ss&&x.dataset.auth==='login'){doAuth('login',ss.email);toast('Welcome back, '+U.name);return}$('#auth').classList.add('on');setTab(x.dataset.auth)}});
+ if(x=t.closest('[data-act]')){const n=notifs.find(k=>k.id===+x.dataset.act),ok=x.dataset.v==='1';if(!n)return;if(n.act==='board'&&ok){boards.unshift({id:++uid,name:'Kyoto 2025 · shared journal',tpl:'trv',cover:6,members:[U.name],owner:'Maya',memberRoles:{[U.name]:'Editor'},mod:Date.now()});if(!friends.some(f=>f.n==='Maya'))friends.push({n:'Maya',ring:2,relation:'Collaborator'});}notifs=notifs.filter(k=>k!==n);toast(ok?'Accepted in this demo':'Declined');rNotifs();dot();if(cur==='uni'||cur==='home')refresh();appPC.fill()}});
 listen(document,'keydown',e=>{if(e.key==='Enter'||e.key===' '){const t=e.target.closest&&e.target.closest('[data-orbit-person]');if(t){e.preventDefault();selectedOrbitPerson=t.dataset.orbitPerson;renderUniverse();return}const b=e.target.closest&&e.target.closest('[role=button][data-board],[role=button][data-newboard],[role=button][data-mem]');if(b){e.preventDefault();b.click()}}if(e.key==='Escape'){closeM();endTour();closePanels()}});
-/* auth */
-function setTab(m){$$('#auth .tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===m));$('#authT').textContent=m==='login'?'Welcome back':'Start your LifeMap';$('#authGo').textContent=m==='login'?'Log in':'Create account';$('#authGo').dataset.m=m;$('#codeRow').hidden=m!=='signup';$('#stw').textContent=m==='login'?'WELCOME BACK':'NEW HERE?';if(m==='login')$('#authN').hidden=true;if(!inApp)history.replaceState(null,'',B+'/'+m)}
-$$('#auth .tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
-function enter(mode){if(inApp)return;inApp=true;if(mode==='signup')empty();else if(mode==='login')seed();names();$('#site').hidden=true;$('#app').hidden=false;appPC.fill();go('home')}
-function leave(){save();auth.clear();inApp=false;$('#app').hidden=true;$('#site').hidden=false;endTour();scrollTo(0,0);history.pushState(null,'',B+'/')}
-$('#authGo').onclick=e=>{const m=e.target.dataset.m,email=$('#authEmail').value.trim(),pw=$('#authPass').value;
- if(!/^\S+@\S+\.\S+$/.test(email)||!pw)return toast('Enter your email and a password');
- $('#auth').classList.remove('on');const had=doAuth(m,email);
- if(had)toast('Welcome back, '+U.name);
- else if(m==='signup'){if(draft){appPC.set(draft);go('cards');pcTab('write');toast('Your postcard is waiting. Keep editing and send it.');draft=null}else{toast('Account created. Starting your walkthrough');setTimeout(tour,900)}}
- else toast('Welcome, '+U.name)};
 /* tour */
 const steps=[['#startCard','Start with one memory','Add a story first. A photo and location are optional; your words are enough.','home'],['#bgrid','Give your stories a home','Boards are private albums. Keep one to yourself or invite people to a specific collection.','home'],['#dmap','See memories on a map','A place creates a pin. Memories without a place still appear in your timeline.','home'],['#mhead','Explore your memories','Switch between map, scrapbook wall and timeline. Search helps you find a moment again.','mem'],['#cwrite','Make a postcard','Choose a photo, handwriting style and stamp. Save a draft, keep it as a memory or send it privately.','cards'],['#uniHeader','Explore your Universe','See the people who matter to you, arranged in personal circles. This is your private constellation.','uni'],['#uniTabs','Keep board access separate','Being in your Universe does not grant access. Only a single-use code for a specific board does that.','uni']];
 let si=0;
-function tour(){if(!inApp)enter('login');si=0;stepTo()}
+function tour(){si=0;stepTo()}
 function stepTo(){if(si>=steps.length)return endTour(true);const [sel,t,b,v]=steps[si];go(v);if(v==='cards')pcTab('write');if(v==='uni')setUniverseTab(si===steps.length-1?'access':'orbit');const el=$(sel)||$('#greet');if(!el){si++;return stepTo()}el.scrollIntoView({block:'center'});
  setTimeout(()=>{const r=el.getBoundingClientRect(),sp=$('#spot'),tp=$('#tip');Object.assign(sp.style,{display:'block',left:r.left-8+'px',top:r.top-8+'px',width:r.width+16+'px',height:r.height+16+'px'});
   $('#tt').textContent=t;$('#tb').textContent=b;$('#tn').textContent=(si+1)+' of '+steps.length;$('#tnext').textContent=si===steps.length-1?'Done':'Next';tp.style.display='block';const th=tp.offsetHeight;
   let top=r.bottom+18;if(top+th>innerHeight-10)top=Math.max(10,r.top-th-18);tp.style.top=top+'px';tp.style.left=Math.max(10,Math.min(innerWidth-tp.offsetWidth-10,r.left+r.width/2-150))+'px'},450)}
 function endTour(done){$('#spot').style.display='none';$('#tip').style.display='none';if(done)toast('Tour finished. Happy pinning!')}
-$('#tnext').onclick=()=>{si++;stepTo()};$('#tskip').onclick=()=>endTour();$('#tourBtn').onclick=()=>{if(!inApp)doAuth('login','guest@lifemap.app');tour()};
+$('#tnext').onclick=()=>{si++;stepTo()};$('#tskip').onclick=()=>endTour();
 /* init */
-appPC=composer($('#cwrite'),true);landPC=composer($('#lpc'),false);
-document.documentElement.dataset.theme='light';seed();const lm=mkMap($('#lmap'),demoMems(),{fan:1});$('#heroReplay').onclick=()=>{$('#replay').scrollIntoView();setTimeout(lm.replay,700)};
-paint();inApp=false;
-{const ss=auth.getSession();if(ss){const sv=storage.load(ss.email);if(sv)restore(sv)}}
-listen(window,'popstate',()=>route(lp()));
+const appPC=composer($('#cwrite'),account);
+seed();const saved=storage.load(GUEST);if(saved)restore(saved);
+names();appPC.fill();dot();paint();
+listen(window,'popstate',route);
 ['click','change','input','keyup'].forEach(ev=>listen(document,ev,queueSave,true));
 listen(window,'pagehide',save);
-route(initialPath.slice(B.length)||'/');
-return()=>{clearTimeout(saveT);L.forEach(f=>f())};
-
+route();
+return()=>{clearTimeout(saveT);clearTimeout(toastT);L.forEach(f=>f())};
 }

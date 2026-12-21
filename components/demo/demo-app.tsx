@@ -1,17 +1,17 @@
 "use client";
 
 import { useEffect } from "react";
-import { MARKUP } from "@/lib/demo/markup";
-import { startLifeMap } from "@/lib/demo/engine";
+import { DASHBOARD_MARKUP } from "@/lib/demo/markup";
+import { startDashboard } from "@/lib/demo/engine";
 
 export default function DemoApp() {
   useEffect(() => {
-    const stop = startLifeMap(window.location.pathname, "/demo");
+    const stop = startDashboard("/demo");
     return () => {
       stop();
       const root = document.getElementById("lifemap-root");
-      if (root) root.innerHTML = MARKUP;
+      if (root) root.innerHTML = DASHBOARD_MARKUP;
     };
   }, []);
-  return <div id="lifemap-root" dangerouslySetInnerHTML={{ __html: MARKUP }} />;
+  return <div id="lifemap-root" dangerouslySetInnerHTML={{ __html: DASHBOARD_MARKUP }} />;
 }

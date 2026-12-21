@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-const base = "inline-block cursor-pointer rounded-[3px] px-[18px] py-2.5 font-bold disabled:cursor-not-allowed disabled:opacity-60";
+const base = "inline-block cursor-pointer rounded-[7px] px-[18px] py-2.5 font-bold disabled:cursor-not-allowed disabled:opacity-60";
 const variants = { solid: "bg-ink text-paper", outline: "border-2 border-ink bg-transparent text-ink" };
 export type ButtonVariant = keyof typeof variants;
 

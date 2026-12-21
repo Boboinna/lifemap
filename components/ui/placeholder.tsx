@@ -22,7 +22,7 @@ export function Note({ children }: { children: ReactNode }) {
 }
 
 export function Sheet({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("relative mb-6 bg-paper p-5 shadow-[0_8px_20px_rgba(0,0,0,0.22)]", className)}>{children}</div>;
+  return <div className={cn("relative mb-6 bg-paper p-5 rounded shadow-[0_12px_28px_rgba(37,29,20,0.15)]", className)}>{children}</div>;
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {

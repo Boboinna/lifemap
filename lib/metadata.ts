@@ -57,5 +57,6 @@ export const siteViewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  colorScheme: "light",
   themeColor: siteConfig.themeColor,
 };
