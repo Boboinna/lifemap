@@ -1,11 +1,14 @@
-"backend": {
-  "auth": {
-    "appName": "LifeMap",
-    "emailAndPassword": { "enabled": false },
-    "socialProviders": {
-      "google": {
-        "clientId": "737181851178-apqjr3d75p87thr7j64fhnvf5n966nvo.apps.googleusercontent.com",
-        "clientSecret": "${env:GOOGLE_CLIENT_SECRET}"
+{
+  "name": "lifemap",
+  "backend": {
+    "auth": {
+      "appName": "LifeMap",
+      "emailAndPassword": { "enabled": false },
+      "socialProviders": {
+        "google": {
+          "clientId": "737181851178-apqjr3d75p87thr7j64fhnvf5n966nvo.apps.googleusercontent.com",
+          "clientSecret": "${env:GOOGLE_CLIENT_SECRET}"
+        }
       }
     }
   }
