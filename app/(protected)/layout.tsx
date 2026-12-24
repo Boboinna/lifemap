@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
+import AuthGate from "@/components/auth/auth-gate";
 import AppShell from "@/components/layout/app-shell";
 
-// Signed-in layout. Add the auth guard here when the backend is connected.
 export default function Layout({ children }: { children: ReactNode }) {
-  return <AppShell>{children}</AppShell>;
+  return (
+    <AuthGate>
+      <AppShell>{children}</AppShell>
+    </AuthGate>
+  );
 }

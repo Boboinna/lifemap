@@ -12,6 +12,7 @@
     "check": "bun run typecheck && bun run lint && bun run build"
   },
   "dependencies": {
+    "@aws-amplifygen3/backend-client-js": "^1.0.0",
     "@fontsource/caveat": "5.3.1",
     "@fontsource/dm-sans": "5.2.6",
     "@fontsource/dm-serif-display": "5.2.6",
